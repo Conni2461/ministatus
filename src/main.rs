@@ -62,7 +62,9 @@ fn rebuild(cfg: &Config, live: Vec<Slot>, home: &str) -> Vec<Slot> {
 fn main() -> Result<(), anyhow::Error> {
     let home = std::env::var("HOME")?;
     let debug = std::env::var("DEBUG").is_ok_and(|v| v == "1");
-    let window = (!debug).then(xorg::Window::new);
+    // --stdout prints one line per change instead of setting the X root name, e.g. for waybar
+    let stdout = std::env::args().any(|a| a == "--stdout");
+    let window = (!debug && !stdout).then(xorg::Window::new);
 
     let path = Config::path(&home);
     let mut seen = config::mtime(&path);
