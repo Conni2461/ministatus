@@ -118,11 +118,6 @@ impl Weather {
     pub fn new() -> Self {
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(10)))
-            .tls_config(
-                ureq::tls::TlsConfig::builder()
-                    .provider(ureq::tls::TlsProvider::Rustls)
-                    .build(),
-            )
             .build()
             .into();
 
