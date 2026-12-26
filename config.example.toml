@@ -34,7 +34,18 @@ compact = false
 #   target = "/home"
 #
 # A block can bind a shell command to the left and right mouse button.
-# `ministatus click BLOCK left|right` runs it, so a bar calls that on a click.
+# `ministatus click left|right X` runs the command of the block at X percent of
+# the line's width, which waybar (0.16+) passes as {x}. Hit-testing estimates
+# the rendered widths, so it is close but not pixel-exact. Several bars (one per
+# monitor) share what they show, so their texts can differ by a column or so.
+# In waybar's config:
+#
+#   "custom/ministatus": {
+#     "exec": "ministatus --stdout",
+#     "escape": true,
+#     "on-click": "ministatus click left {x}",
+#     "on-click-right": "ministatus click right {x}"
+#   }
 #
 #   [block.pulse.click]
 #   left = "pactl set-sink-mute @DEFAULT_SINK@ toggle"
@@ -43,14 +54,3 @@ compact = false
 #   [block.spotify.click]
 #   left = "dbus-send --type=method_call --dest=org.mpris.MediaPlayer2.spotify /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.PlayPause"
 #   right = "dbus-send --type=method_call --dest=org.mpris.MediaPlayer2.spotify /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Next"
-#
-# Waybar can't tell which block of a module was clicked, so give each block you
-# want to click on its own module. Blocks named on the command line replace the
-# list above, so take them out of it to keep the main `ministatus --stdout`
-# module from showing them twice:
-#
-#   "custom/pulse": {
-#     "exec": "ministatus --stdout pulse",
-#     "on-click": "ministatus click pulse left",
-#     "on-click-right": "ministatus click pulse right"
-#   }

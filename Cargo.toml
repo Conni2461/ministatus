@@ -26,6 +26,9 @@ libpulse-binding = "2"
 # spotify
 dbus = "0.9"
 
+# click
+unicode-width = { version = "0.2", default-features = false }
+
 [profile.release]
 lto = true
 codegen-units = 1

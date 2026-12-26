@@ -9,15 +9,13 @@
 )]
 
 use std::collections::HashMap;
-use std::os::unix::process::CommandExt;
-use std::path::Path;
-use std::process::Command;
 use std::time::Instant;
 
 use crate::block::{Block, Options, TICK};
 use crate::config::Config;
 
 mod block;
+mod click;
 mod config;
 mod xorg;
 
@@ -29,17 +27,15 @@ struct Slot {
     due: Instant,
 }
 
-/// Builds the blocks named in `only`, or the configured list when it is empty.
-fn rebuild(cfg: &Config, only: &[String], live: Vec<Slot>, home: &str) -> Vec<Slot> {
+fn rebuild(cfg: &Config, live: Vec<Slot>, home: &str) -> Vec<Slot> {
     let mut old: HashMap<&'static str, Slot> = live.into_iter().map(|s| (s.name, s)).collect();
     let now = Instant::now();
-    let names = if only.is_empty() { &cfg.blocks } else { only };
 
-    names
+    cfg.blocks
         .iter()
         .filter_map(|name| {
             let Some(name) = block::canonical(name) else {
-                eprintln!("unknown block {name:?}, skipping");
+                eprintln!("unknown block {name:?} in config, skipping");
                 return None;
             };
             if let Some(mut slot) = old.remove(name) {
@@ -64,19 +60,6 @@ fn rebuild(cfg: &Config, only: &[String], live: Vec<Slot>, home: &str) -> Vec<Sl
         .collect()
 }
 
-/// `ministatus click BLOCK BUTTON` becomes the shell command bound in `[block.BLOCK.click]`.
-fn click(path: &Path, args: &[String]) -> Result<(), anyhow::Error> {
-    let [block, button] = args else {
-        anyhow::bail!("usage: ministatus click BLOCK left|right");
-    };
-    let cfg = Config::load(path)?;
-    let Some(cmd) = cfg.click_command(block, button.parse()?) else {
-        anyhow::bail!("no {button} click configured for {block}");
-    };
-    // exec only returns if it failed
-    Err(Command::new("sh").arg("-c").arg(cmd).exec().into())
-}
-
 fn main() -> Result<(), anyhow::Error> {
     let home = std::env::var("HOME")?;
     let path = Config::path(&home);
@@ -84,22 +67,22 @@ fn main() -> Result<(), anyhow::Error> {
     if let [cmd, rest @ ..] = args.as_slice()
         && cmd == "click"
     {
-        return click(&path, rest);
+        return click::run(&path, rest);
     }
 
     let debug = std::env::var("DEBUG").is_ok_and(|v| v == "1");
     // --stdout prints one line per change instead of setting the X root name, e.g. for waybar
     let stdout = args.iter().any(|a| a == "--stdout");
-    // other arguments pick the blocks to show, e.g. one block per waybar module to click on
-    let only: Vec<String> = args.into_iter().filter(|a| a != "--stdout").collect();
     let window = (!debug && !stdout).then(xorg::Window::new);
+    // only a bar reading stdout can report clicks
+    let layout_path = stdout.then(click::layout_path).flatten();
 
     let mut seen = config::mtime(&path);
     let mut cfg = Config::load(&path).unwrap_or_else(|e| {
         eprintln!("failed to read {}: {e}", path.display());
         Config::default()
     });
-    let mut blocks = rebuild(&cfg, &only, Vec::new(), &home);
+    let mut blocks = rebuild(&cfg, Vec::new(), &home);
 
     let mut shown: Option<String> = None;
     let mut next_tick = Instant::now() + TICK;
@@ -113,7 +96,7 @@ fn main() -> Result<(), anyhow::Error> {
             match Config::load(&path) {
                 Ok(v) => {
                     cfg = v;
-                    blocks = rebuild(&cfg, &only, blocks, &home);
+                    blocks = rebuild(&cfg, blocks, &home);
                 }
                 Err(e) => eprintln!("failed to read {}: {e}", path.display()),
             }
@@ -129,9 +112,13 @@ fn main() -> Result<(), anyhow::Error> {
             }
         }
 
-        let text = blocks
+        let parts: Vec<(&str, &str)> = blocks
             .iter()
-            .filter_map(|s| s.prev.as_deref())
+            .filter_map(|s| Some((s.name, s.prev.as_deref()?)))
+            .collect();
+        let text = parts
+            .iter()
+            .map(|(_, t)| *t)
             .collect::<Vec<_>>()
             .join(&cfg.separator);
 
@@ -147,6 +134,11 @@ fn main() -> Result<(), anyhow::Error> {
                     }
                 }
                 None => println!("{text}"),
+            }
+            if let Some(p) = &layout_path
+                && let Err(e) = click::save(p, &parts)
+            {
+                eprintln!("failed to write {}: {e}", p.display());
             }
             shown = Some(text);
         }
