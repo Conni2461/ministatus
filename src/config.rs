@@ -2,18 +2,39 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use serde::Deserialize;
+
 use crate::block;
 
 const DEFAULT_SEPARATOR: &str = " | ";
 
-#[derive(Debug, Default, serde::Deserialize)]
+/// Mouse buttons a block can bind a command to; the names double as config keys and CLI args.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Button {
+    Left,
+    Right,
+}
+
+impl std::str::FromStr for Button {
+    type Err = serde::de::value::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::deserialize(serde::de::IntoDeserializer::into_deserializer(s))
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlockConfig {
     pub compact: Option<bool>,
     pub target: Option<String>,
+    /// Shell command per button, run by `ministatus click`.
+    #[serde(default)]
+    pub click: HashMap<Button, String>,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default = "default_blocks")]
@@ -54,6 +75,10 @@ impl Config {
         }
     }
 
+    pub fn click_command(&self, name: &str, button: Button) -> Option<&str> {
+        self.block.get(name)?.click.get(&button).map(String::as_str)
+    }
+
     pub fn path(home: &str) -> PathBuf {
         let base = std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| format!("{home}/.config"));
         PathBuf::from(base).join("ministatus/config.toml")
@@ -74,7 +99,7 @@ pub fn mtime(path: &Path) -> Option<SystemTime> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Config, DEFAULT_SEPARATOR, default_blocks};
+    use super::{Button, Config, DEFAULT_SEPARATOR, default_blocks};
 
     #[test]
     fn empty_config_keeps_every_default() {
@@ -161,6 +186,27 @@ mod tests {
     #[test]
     fn unknown_keys_inside_a_block_table_are_rejected() {
         assert!(toml::from_str::<Config>("[block.cpu]\ncompcat = true\n").is_err());
+    }
+
+    #[test]
+    fn a_block_table_binds_a_command_per_button() {
+        let c: Config = toml::from_str(
+            "[block.pulse.click]\nleft = \"pactl set-sink-mute @DEFAULT_SINK@ toggle\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            c.click_command("pulse", Button::Left),
+            Some("pactl set-sink-mute @DEFAULT_SINK@ toggle")
+        );
+        assert_eq!(c.click_command("pulse", Button::Right), None);
+        assert_eq!(c.click_command("cpu", Button::Left), None);
+    }
+
+    #[test]
+    fn config_and_cli_accept_the_same_buttons() {
+        assert!(toml::from_str::<Config>("[block.pulse.click]\nmiddle = \"x\"\n").is_err());
+        assert_eq!("right".parse::<Button>().unwrap(), Button::Right);
+        assert!("middle".parse::<Button>().is_err());
     }
 
     #[test]

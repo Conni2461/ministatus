@@ -30,3 +30,21 @@ compact = false
 #
 #   [block.disk]
 #   target = "/home"
+#
+# A block can bind a shell command to the left and right mouse button.
+# `ministatus click BLOCK left|right` runs it, so a bar calls that on a click.
+#
+#   [block.pulse.click]
+#   left = "pactl set-sink-mute @DEFAULT_SINK@ toggle"
+#   right = "pavucontrol"
+#
+# Waybar can't tell which block of a module was clicked, so give each block you
+# want to click on its own module. Blocks named on the command line replace the
+# list above, so take them out of it to keep the main `ministatus --stdout`
+# module from showing them twice:
+#
+#   "custom/pulse": {
+#     "exec": "ministatus --stdout pulse",
+#     "on-click": "ministatus click pulse left",
+#     "on-click-right": "ministatus click pulse right"
+#   }
