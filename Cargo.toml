@@ -23,6 +23,9 @@ libc = "0.2"
 # pulse
 libpulse-binding = "2"
 
+# spotify
+dbus = "0.9"
+
 [profile.release]
 lto = true
 codegen-units = 1

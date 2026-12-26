@@ -19,7 +19,7 @@ jobs:
           components: clippy
 
       - name: Install dependencies
-        run: sudo apt update && sudo apt install -y pkg-config libssl-dev libx11-dev libsqlite3-dev libpulse-dev
+        run: sudo apt update && sudo apt install -y pkg-config libssl-dev libx11-dev libsqlite3-dev libpulse-dev libdbus-1-dev
 
       - run: cargo check --all --tests --all-features
       - run: cargo clippy --all --tests --all-features -- -D warnings
@@ -59,6 +59,6 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install dependencies
-        run: sudo apt update && sudo apt install -y pkg-config libssl-dev libx11-dev libsqlite3-dev libpulse-dev
+        run: sudo apt update && sudo apt install -y pkg-config libssl-dev libx11-dev libsqlite3-dev libpulse-dev libdbus-1-dev
 
       - run: cargo build --all --tests --all-features

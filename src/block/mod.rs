@@ -10,6 +10,7 @@ mod internet;
 mod memory;
 mod news;
 mod pulse;
+mod spotify;
 mod weather;
 
 pub use battery::Battery;
@@ -20,6 +21,7 @@ pub use internet::Internet;
 pub use memory::Memory;
 pub use news::News;
 pub use pulse::Pulse;
+pub use spotify::Spotify;
 pub use weather::Weather;
 
 pub const TICK: Duration = Duration::from_secs(1);
@@ -38,6 +40,8 @@ pub struct Options {
 }
 
 pub trait Block {
+    /// `Ok(None)` hides the block, so a block can come and go at runtime, e.g. spotify only
+    /// shows while Spotify runs. An `Err` keeps the last text on screen.
     fn run(&mut self, opts: &Options) -> Result<Option<String>, anyhow::Error>;
 
     fn interval(&self) -> Duration {
@@ -51,8 +55,8 @@ fn read_into<'a>(path: &Path, buf: &'a mut Vec<u8>) -> Result<&'a str, anyhow::E
     Ok(std::str::from_utf8(buf)?)
 }
 
-pub const ALL: [&str; 9] = [
-    "news", "weather", "internet", "cpu", "memory", "disk", "battery", "pulse", "clock",
+pub const ALL: [&str; 10] = [
+    "spotify", "news", "weather", "internet", "cpu", "memory", "disk", "battery", "pulse", "clock",
 ];
 
 pub fn canonical(name: &str) -> Option<&'static str> {
@@ -70,6 +74,7 @@ pub fn build(name: &str, home: &str) -> Option<Result<Box<dyn Block>, anyhow::Er
         "battery" => Ok(Box::new(Battery::new())),
         "pulse" => Pulse::new().map(|v| Box::new(v) as Box<dyn Block>),
         "clock" => Ok(Box::new(Clock::new())),
+        "spotify" => Spotify::new().map(|v| Box::new(v) as Box<dyn Block>),
         _ => unreachable!("canonical only returns names listed in ALL"),
     };
     Some(block)

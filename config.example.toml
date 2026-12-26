@@ -5,11 +5,13 @@
 # having no config file at all. The file is re-read whenever it changes; there
 # is no need to restart ministatus.
 
-# Which blocks to render, in order
-blocks = ["news", "weather", "internet", "cpu", "memory", "disk", "battery", "pulse", "clock"]
+# Which blocks to render, in order. Some blocks hide while they have nothing to
+# show: spotify while Spotify isn't running, battery on machines without one.
+blocks = ["spotify", "news", "weather", "internet", "cpu", "memory", "disk", "battery", "pulse", "clock"]
 separator = " | "
 
-# Render every block in its short form. Six blocks have a compact variant:
+# Render every block in its short form. Seven blocks have a compact variant:
+#   spotify  🎵 Daft Punk - One More Time   ->  🎵 One More Time
 #   clock    🕛 (KW36) 09/05/2026 12:38 PM  ->  🕛 09/05 12:38
 #   cpu      ⚙ 3% (0.46 0.42 0.54)          ->  ⚙ 3%
 #   memory   🧠 9.0/31.0G (29%)             ->  🧠 9.0G
@@ -37,6 +39,10 @@ compact = false
 #   [block.pulse.click]
 #   left = "pactl set-sink-mute @DEFAULT_SINK@ toggle"
 #   right = "pavucontrol"
+#
+#   [block.spotify.click]
+#   left = "dbus-send --type=method_call --dest=org.mpris.MediaPlayer2.spotify /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.PlayPause"
+#   right = "dbus-send --type=method_call --dest=org.mpris.MediaPlayer2.spotify /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Next"
 #
 # Waybar can't tell which block of a module was clicked, so give each block you
 # want to click on its own module. Blocks named on the command line replace the

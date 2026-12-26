@@ -18,6 +18,7 @@ in pkgs.mkShell {
     libX11
     sqlite
     libpulseaudio
+    dbus
   ];
 
   RUST_SRC_PATH = "${rustPackages.rustPlatform.rustLibSrc}";
